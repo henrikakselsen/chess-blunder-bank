@@ -54,6 +54,16 @@ export async function analyzeReviewMove(params: {
   let bestMoveSan: string | null = null
   if (root.bestMoveUci) {
     bestMoveSan = uciToSan(fenBefore, root.bestMoveUci)
+    // Two separate searches of the same position do not give the same value. If the user
+    // played the engine's best move, do not compare it with itself: the loss is 0.
+    if (bestMoveSan === userMove.san) {
+      return buildReviewVerdict({
+        quality: 'best',
+        lossPawns: 0,
+        bestMoveSan,
+        userMoveSan: userMove.san,
+      })
+    }
     const fenAfterBest = applyUciMove(fenBefore, root.bestMoveUci)
     if (fenAfterBest) {
       const afterBest = await analyzeFen(fenAfterBest)

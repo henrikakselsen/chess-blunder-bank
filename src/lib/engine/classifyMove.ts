@@ -74,7 +74,9 @@ export function buildReviewVerdict(params: {
   userMoveSan: string
   opponentReplies?: OpponentReply[]
 }): ReviewMoveVerdict {
-  const { message, tone } = qualityMessage(params.quality, params.lossPawns, params.bestMoveSan)
+  // Do not tell the user that the best move was the move that they played.
+  const otherBestMoveSan = params.bestMoveSan === params.userMoveSan ? null : params.bestMoveSan
+  const { message, tone } = qualityMessage(params.quality, params.lossPawns, otherBestMoveSan)
   const opponentReplies = params.opponentReplies ?? []
   return {
     quality: params.quality,
