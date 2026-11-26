@@ -13,6 +13,7 @@ import {
 import { fetchLichessGamesPgn } from '../lib/fetchPgn'
 import { buildLichessGamesProxyUrl, buildLichessGamesUrl } from '../lib/lichessUrl'
 import { captureException } from '../lib/errorLog'
+import { beginBusy } from '../lib/busy'
 
 const IMPORT_MODE_OPTIONS: { value: ImportMode; label: string; hint: string }[] = [
   {
@@ -37,6 +38,7 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<string | null>(null)
   const [progress, setProgress] = useState<ImportUiProgress | null>(null)
+  const [fromLichess, setFromLichess] = useState(false)
 
   const importHistory = useLiveQuery(
     () => db.importBatches.orderBy('importedAt').reverse().limit(20).toArray(),
@@ -59,6 +61,7 @@ export function ImportPage() {
     setBusy(true)
     setLog(null)
     setProgress({ phase: 'parse', current: 0, total: 1 })
+    const endBusy = beginBusy()
     try {
       const r = await importPgnText(pgn, username, prefs.evalThresholdPawns, {
         mode: prefs.lastImportMode,
@@ -87,6 +90,7 @@ export function ImportPage() {
       captureException('import.run', e, { extra: { sourceLabel } })
       setLog('Import failed.')
     } finally {
+      endBusy()
       setBusy(false)
       setProgress(null)
     }
@@ -128,7 +132,9 @@ export function ImportPage() {
 
     setBusy(true)
     setLog(null)
+    setFromLichess(true)
     setProgress({ phase: 'fetch', current: 0, total: 1 })
+    const endBusy = beginBusy()
     try {
       const pgn = await fetchLichessGamesPgn(url, proxyUrl)
       setProgress({ phase: 'fetch', current: 1, total: 1 })
@@ -139,6 +145,8 @@ export function ImportPage() {
       setLog(`Could not fetch games from Lichess.\n${detail}`)
       setBusy(false)
       setProgress(null)
+    } finally {
+      endBusy()
     }
   }
 
@@ -156,6 +164,7 @@ export function ImportPage() {
 
     const f = e.target.files?.[0]
     if (!f) return
+    setFromLichess(false)
     const reader = new FileReader()
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : ''
@@ -311,7 +320,14 @@ export function ImportPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Importing…' : 'Import'}
+            {busy ? (
+              <>
+                <span aria-hidden="true" className="loading loading-spinner loading-sm" />
+                Importing…
+              </>
+            ) : (
+              'Import'
+            )}
           </button>
           <label className="btn btn-outline">
             Or choose a .pgn file
@@ -328,7 +344,7 @@ export function ImportPage() {
 
       <div className="grid min-w-0 gap-5">
         {busy && progress ? (
-          <ImportProgressBar progress={progress} />
+          <ImportProgressPanel progress={progress} fromLichess={fromLichess} />
         ) : null}
 
         {log ? (
@@ -411,19 +427,81 @@ type ImportUiProgress =
   | ImportProgress
   | { phase: 'fetch'; current: number; total: number }
 
-function ImportProgressBar({ progress }: { progress: ImportUiProgress }) {
+type StepState = 'done' | 'active' | 'todo'
+
+const PHASE_ORDER: ImportUiProgress['phase'][] = ['fetch', 'parse', 'process']
+
+/** Import progress: a game counter, a moving bar and one row for each step. */
+function ImportProgressPanel({
+  progress,
+  fromLichess,
+}: {
+  progress: ImportUiProgress
+  fromLichess: boolean
+}) {
   const percent = progressPercent(progress)
-  const label = progressLabel(progress)
+  const phaseIndex = PHASE_ORDER.indexOf(progress.phase)
+  const stepState = (phase: ImportUiProgress['phase']): StepState => {
+    const i = PHASE_ORDER.indexOf(phase)
+    if (i < phaseIndex) return 'done'
+    if (i > phaseIndex) return 'todo'
+    return progress.current >= progress.total && progress.phase !== 'process' ? 'done' : 'active'
+  }
+  const processing = progress.phase === 'process'
 
   return (
-    <div className="max-w-lg space-y-2">
+    <div role="status" aria-live="polite" className="panel max-w-lg space-y-4 border-l-[3px] border-l-primary p-4">
+      <div className="flex items-baseline gap-2">
+        <span className="font-display text-3xl leading-none font-bold text-primary tabular-nums">
+          {processing ? progress.current : 0}
+        </span>
+        <span className="font-mono text-[13px] text-base-content/60">
+          {processing && progress.total > 0 ? `/ ${progress.total} games` : 'games'}
+        </span>
+      </div>
       <progress
-        className="progress progress-primary w-full"
+        className="progress progress-primary progress-striped w-full"
         value={percent}
         max={100}
       />
-      <p className="text-base-content/70 text-sm">{label}</p>
+      <ol className="grid gap-2">
+        {fromLichess ? (
+          <ImportStep state={stepState('fetch')} label="Fetch games from Lichess" />
+        ) : null}
+        <ImportStep state={stepState('parse')} label="Read PGN" />
+        <ImportStep
+          state={stepState('process')}
+          label="Find blunders and missed mates"
+          count={processing && progress.total > 0 ? `${progress.current} / ${progress.total}` : ''}
+        />
+      </ol>
+      <p className="sr-only">{progressLabel(progress)}</p>
     </div>
+  )
+}
+
+function ImportStep({ state, label, count = '' }: { state: StepState; label: string; count?: string }) {
+  return (
+    <li
+      className={`grid grid-cols-[1.25rem_1fr_auto] items-center gap-2.5 text-sm ${
+        state === 'todo' ? 'text-base-content/50' : state === 'active' ? 'font-semibold' : ''
+      }`}
+    >
+      {state === 'done' ? (
+        <span
+          aria-hidden="true"
+          className="flex size-[18px] items-center justify-center rounded-full bg-success text-[11px] text-success-content"
+        >
+          ✓
+        </span>
+      ) : state === 'active' ? (
+        <span aria-hidden="true" className="loading loading-spinner loading-sm text-primary" />
+      ) : (
+        <span aria-hidden="true" className="size-[18px] rounded-full border-2 border-base-300" />
+      )}
+      <span>{label}</span>
+      <span className="font-mono text-xs text-base-content/60 tabular-nums">{count}</span>
+    </li>
   )
 }
 
