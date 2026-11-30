@@ -18,7 +18,7 @@ export interface EngineLoadStatus {
   state: EngineLoadState
   /** Bytes of the .wasm file that are downloaded. */
   loaded: number
-  /** Expected size of the .wasm file in bytes. */
+  /** Expected size of the .wasm file in bytes. 0 when the progress is not known. */
   total: number
 }
 
@@ -44,6 +44,8 @@ export function subscribeEngineLoadStatus(listener: () => void): () => void {
 let worker: Worker | null = null
 let initPromise: Promise<void> | null = null
 let ready = false
+/** Blob URL of the downloaded .wasm file. Released when the engine is ready. */
+let blobUrl: string | null = null
 
 let pendingInit: (() => void) | null = null
 let pendingSearch: ((analysis: EngineAnalysis) => void) | null = null
@@ -69,9 +71,14 @@ function stockfishAssetUrls(): { js: string; wasm: string } {
  * does not download the file again. If the download fails, returns the normal URL.
  */
 async function downloadWasm(wasmUrl: string): Promise<string> {
+  // The worker downloads the file itself. The progress is not known.
+  const fallback = () => {
+    setLoadStatus({ loaded: 0, total: 0 })
+    return wasmUrl
+  }
   try {
     const res = await fetch(wasmUrl)
-    if (!res.ok || !res.body) return wasmUrl
+    if (!res.ok || !res.body) return fallback()
     // With compression, Content-Length is the compressed size, but the reader counts plain bytes.
     const length = Number(res.headers.get('content-length'))
     const total = !res.headers.get('content-encoding') && length > 0 ? length : APPROX_WASM_BYTES
@@ -86,9 +93,10 @@ async function downloadWasm(wasmUrl: string): Promise<string> {
       loaded += value.byteLength
       setLoadStatus({ loaded })
     }
-    return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/wasm' }))
+    blobUrl = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/wasm' }))
+    return blobUrl
   } catch {
-    return wasmUrl
+    return fallback()
   }
 }
 
@@ -123,6 +131,10 @@ function onWorkerMessage(raw: string) {
   if (line === 'readyok') {
     if (!ready) {
       ready = true
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl)
+        blobUrl = null
+      }
       pendingInit?.()
       pendingInit = null
     }

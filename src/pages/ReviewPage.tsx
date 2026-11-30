@@ -769,19 +769,21 @@ function AnalysisOverlay() {
 /** Shows the download of the engine. You cannot move pieces until it is ready. */
 function EngineLoadOverlay() {
   const { loaded, total } = useEngineLoadStatus()
-  const percent = Math.min(100, Math.round((loaded / Math.max(total, 1)) * 100))
-  const downloaded = loaded >= total
+  // total is 0 when the progress is not known. Then the bar moves without a value.
+  const known = total > 0 && loaded < total
   return (
     <BoardOverlay className="bg-neutral/75">
       <span aria-hidden="true" className="loading loading-spinner loading-lg text-primary" />
       <p role="status" className="font-mono text-[13px] font-medium">
-        {downloaded
-          ? 'Starting Stockfish…'
-          : `Loading Stockfish… ${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`}
+        {known
+          ? `Loading Stockfish… ${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`
+          : total > 0
+            ? 'Starting Stockfish…'
+            : 'Loading Stockfish…'}
       </p>
       <progress
         className="progress progress-primary progress-striped h-1.5 w-3/4 max-w-56"
-        value={downloaded ? undefined : percent}
+        value={known ? Math.round((loaded / total) * 100) : undefined}
         max={100}
       />
     </BoardOverlay>
@@ -789,14 +791,10 @@ function EngineLoadOverlay() {
 }
 
 function EngineStatus({ state }: { state: 'loading' | 'ready' | 'error' }) {
-  const dot =
-    state === 'ready' ? 'bg-success' : state === 'error' ? 'bg-error' : 'animate-pulse bg-warning'
-  const text =
-    state === 'ready'
-      ? 'Stockfish ready'
-      : state === 'error'
-        ? 'Stockfish could not load.'
-        : 'Loading Stockfish (~1.8 MB)…'
+  // While the engine loads, the overlay on the board shows the progress.
+  if (state === 'loading') return null
+  const dot = state === 'ready' ? 'bg-success' : 'bg-error'
+  const text = state === 'ready' ? 'Stockfish ready' : 'Stockfish could not load.'
   return (
     <span
       className={`inline-flex items-center gap-2 font-mono text-[11.5px] ${
