@@ -744,7 +744,7 @@ function ReviewBoard({
 function BoardOverlay({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-neutral/60 p-4 text-center backdrop-blur-[1px] ${className}`}
+      className={`pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-neutral/60 p-4 text-center backdrop-blur-[1px] ${className}`}
     >
       {children}
     </div>
