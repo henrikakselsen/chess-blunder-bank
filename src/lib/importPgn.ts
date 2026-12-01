@@ -11,7 +11,7 @@ import { detectMistakesInGame } from './detectMistakes'
 import { detectMissedMatesInGame } from './detectMissedMates'
 import { captureException } from './errorLog'
 import { stableOfflineGameId } from './gameId'
-import { extractLichessGameId, normalizeLichessUsername } from './lichessUrl'
+import { lichessGameIdFromTags, normalizeLichessUsername } from './lichessUrl'
 import { splitPgnGames } from './splitPgn'
 import {
   defaultMinTimeControl,
@@ -99,14 +99,15 @@ function resolveMyColor(
   return null
 }
 
+function lichessIdFromTags(tags: Tags | undefined): string | null {
+  return lichessGameIdFromTags(getTag(tags, 'GameId'), getTag(tags, 'Site'))
+}
+
 function gameUrlFromTags(tags: Tags | undefined): string {
+  const id = lichessIdFromTags(tags)
+  if (id) return `https://lichess.org/${id}`
   const site = getTag(tags, 'Site')
-  if (site?.includes('lichess.org')) {
-    const id = extractLichessGameId(site)
-    if (id) return `https://lichess.org/${id}`
-    return site
-  }
-  return ''
+  return site?.includes('lichess.org') ? site : ''
 }
 
 async function persistGameFindings(
@@ -239,10 +240,7 @@ export async function importPgnText(
       continue
     }
 
-    const site = getTag(tags, 'Site')
-    const gameId =
-      extractLichessGameId(site) ??
-      stableOfflineGameId(tags, tree.moves.length)
+    const gameId = lichessIdFromTags(tags) ?? stableOfflineGameId(tags, tree.moves.length)
 
     const existing = await db.importedGames.get(gameId)
     if (existing && mode === 'append') {

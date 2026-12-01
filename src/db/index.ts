@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { migrateOfflineGameIds } from './migrateGameIds'
 import type {
   EvalCacheRow,
   ImportBatchRow,
@@ -74,6 +75,10 @@ export class BlunderBankDB extends Dexie {
       opponents: 'username',
       opponentGames: '++id, opponent',
     })
+    // Same tables. Changes offline ids to Lichess ids (Lichess changed the Site tag format).
+    this.version(6)
+      .stores({})
+      .upgrade((tx) => migrateOfflineGameIds(tx))
   }
 }
 

@@ -176,3 +176,39 @@ describe('getTimeControlTag', () => {
     expect(getTimeControlTag(game!.tags)).toBe('120+1')
   })
 })
+
+describe('Lichess game ids', () => {
+  it('reads the id from the old and the new Site format', async () => {
+    const { extractLichessGameId, lichessGameIdFromTags } = await import('../lichessUrl')
+    expect(extractLichessGameId('https://lichess.org/3wFYPCsM')).toBe('3wFYPCsM')
+    expect(extractLichessGameId('https://lichess.org/game/3wFYPCsM')).toBe('3wFYPCsM')
+    expect(extractLichessGameId('https://lichess.org/game/export/3wFYPCsM')).toBe('3wFYPCsM')
+    expect(extractLichessGameId('https://example.com/abc')).toBeNull()
+    expect(lichessGameIdFromTags('9iTWpJsw', 'https://lichess.org/game/3wFYPCsM')).toBe('9iTWpJsw')
+    expect(lichessGameIdFromTags('?', 'https://lichess.org/game/3wFYPCsM')).toBe('3wFYPCsM')
+  })
+
+  it('plans the change of offline ids that have a Lichess id in the PGN', async () => {
+    const { planGameIdMigration } = await import('../../db/migrateGameIds')
+    const plan = planGameIdMigration([
+      { gameId: 'offline-1', pgn: '[Site "https://lichess.org/game/3wFYPCsM"]\n[GameId "3wFYPCsM"]\n\n1. e4 *' },
+      { gameId: 'offline-2', pgn: '[Site "https://lichess.org/abcdEFGH"]\n\n1. e4 *' },
+      { gameId: 'offline-3', pgn: '[Event "OTB"]\n\n1. e4 *' },
+      { gameId: 'offline-4' },
+      { gameId: 'ijklMNOP', pgn: '[Site "https://lichess.org/game/ijklMNOP"]' },
+    ])
+    expect([...plan]).toEqual([
+      ['offline-1', '3wFYPCsM'],
+      ['offline-2', 'abcdEFGH'],
+    ])
+  })
+
+  it('uses the game URL of a finding when the game has no PGN', async () => {
+    const { planGameIdMigration } = await import('../../db/migrateGameIds')
+    const plan = planGameIdMigration(
+      [{ gameId: 'offline-4' }, { gameId: 'offline-5' }],
+      [{ gameId: 'offline-4', gameUrl: 'https://lichess.org/game/9iTWpJsw' }],
+    )
+    expect([...plan]).toEqual([['offline-4', '9iTWpJsw']])
+  })
+})

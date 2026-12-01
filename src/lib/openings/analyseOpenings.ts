@@ -5,7 +5,7 @@ import { db } from '../../db'
 import type { MistakeRow, OpeningGameRow } from '../../db/schema'
 import { getOrCreateTagByName } from '../../db/tags'
 import { getEvalFromMove } from '../eval'
-import { extractLichessGameId, normalizeLichessUsername } from '../lichessUrl'
+import { lichessGameIdFromTags, normalizeLichessUsername } from '../lichessUrl'
 import { EvalChain, type EvalChainStats } from './evalChain'
 import { findOpeningMistakes, pliesNeedingEval } from './openingMistakes'
 import { sanFromPgnMove } from './opponentGames'
@@ -34,7 +34,7 @@ function tag(tags: Tags | undefined, key: string): string | undefined {
 }
 
 function lichessIdFromTags(tags: Tags | undefined, gameId: string): string | undefined {
-  const id = tag(tags, 'GameId') ?? extractLichessGameId(tag(tags, 'Site'))
+  const id = lichessGameIdFromTags(tag(tags, 'GameId'), tag(tags, 'Site'))
   if (id) return id
   return gameId.startsWith('offline-') ? undefined : gameId
 }

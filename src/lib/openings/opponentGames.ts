@@ -1,7 +1,7 @@
 import { parseGames } from '@mliebelt/pgn-parser'
 import type { PgnMove, Tags } from '@mliebelt/pgn-types'
 import { LICHESS_API_ORIGIN } from '../lichessApi'
-import { extractLichessGameId, normalizeLichessUsername } from '../lichessUrl'
+import { lichessGameIdFromTags, normalizeLichessUsername } from '../lichessUrl'
 import { OPENING_PLIES, scoreFromResult, type GameScore } from './positionTree'
 
 export type PerfType = 'bullet' | 'blitz' | 'rapid' | 'classical'
@@ -67,8 +67,7 @@ export function parseOpponentGames(pgnText: string, username: string): ParsedOpp
     if (!color) continue
     const score = scoreFromResult(tag(tags, 'Result'), color)
     if (!score) continue
-    // Lichess now sends Site as https://lichess.org/game/<id>. The GameId tag has the id.
-    const gameId = tag(tags, 'GameId') ?? extractLichessGameId(tag(tags, 'Site'))
+    const gameId = lichessGameIdFromTags(tag(tags, 'GameId'), tag(tags, 'Site'))
     if (!gameId) continue
     out.push({
       gameId,
