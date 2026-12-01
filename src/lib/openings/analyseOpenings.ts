@@ -39,6 +39,21 @@ function lichessIdFromTags(tags: Tags | undefined, gameId: string): string | und
   return gameId.startsWith('offline-') ? undefined : gameId
 }
 
+/** Stores a row for a game that the analysis cannot use, so it does not count as new. */
+async function markSkipped(gameId: string, thresholdPawns: number): Promise<void> {
+  await db.openingGames.put({
+    gameId,
+    myColor: 'white',
+    eco: '',
+    openingName: '',
+    thresholdPawns,
+    missingEvals: 0,
+    mistakes: [],
+    analysedAt: Date.now(),
+    skipped: true,
+  })
+}
+
 /**
  * Runs the opening analysis on your imported games. By default only games that have no
  * analysis yet, or an analysis with another threshold, are analysed.
@@ -83,16 +98,19 @@ export async function analyseOpenings(params: {
       parsed = parseGames(game.pgn!)[0]
     } catch {
       result.gamesFailed += 1
+      await markSkipped(game.gameId, thresholdPawns)
       continue
     }
     if (!parsed) {
       result.gamesFailed += 1
+      await markSkipped(game.gameId, thresholdPawns)
       continue
     }
     const tags = parsed.tags
     const variant = tag(tags, 'Variant')
     if (variant && variant !== 'Standard') {
       result.gamesSkipped += 1
+      await markSkipped(game.gameId, thresholdPawns)
       continue
     }
     const white = tag(tags, 'White')
@@ -104,6 +122,7 @@ export async function analyseOpenings(params: {
           : null
     if (!myColor) {
       result.gamesSkipped += 1
+      await markSkipped(game.gameId, thresholdPawns)
       continue
     }
 
@@ -121,6 +140,7 @@ export async function analyseOpenings(params: {
       }
     } catch {
       result.gamesFailed += 1
+      await markSkipped(game.gameId, thresholdPawns)
       continue
     }
 

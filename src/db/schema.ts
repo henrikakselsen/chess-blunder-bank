@@ -104,6 +104,11 @@ export interface OpeningGameRow {
   missingEvals: number
   mistakes: { ply: number; san: string; lossPawns: number }[]
   analysedAt: number
+  /**
+   * True when the analysis cannot use the game (not your game, another variant, or a PGN
+   * that does not parse). The row stops the game from counting as new.
+   */
+  skipped?: boolean
 }
 
 /** A Lichess player that you prepare against. */

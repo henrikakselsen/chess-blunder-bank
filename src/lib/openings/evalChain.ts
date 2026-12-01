@@ -5,6 +5,8 @@ import { CloudEvalRateLimitError, fetchCloudEval } from './cloudEval'
 import { fenKey } from './positionTree'
 
 const RATE_LIMIT_WAIT_MS = 60_000
+/** A Stockfish eval in the cache is used for this time before cloud eval is tried again. */
+const CLOUD_RETRY_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface EvalChainStats {
   cache: number
@@ -56,8 +58,10 @@ export class EvalChain {
     if (terminal != null) return terminal
 
     const key = fenKey(fen)
+    // A Stockfish eval in the cache is shallow. After CLOUD_RETRY_MS, try cloud eval again.
     const cached = await db.evalCache.get(key)
-    if (cached) {
+    const fresh = cached && (cached.source === 'cloud' || Date.now() - cached.createdAt < CLOUD_RETRY_MS)
+    if (cached && (fresh || !this.cloudEnabled)) {
       this.stats.cache += 1
       return cached.whitePov
     }
@@ -69,6 +73,13 @@ export class EvalChain {
         this.stats.cloud += 1
         return cloud.whitePov
       }
+    }
+
+    if (cached) {
+      // Cloud eval has no eval for this position yet. Use the Stockfish eval, and wait before the next try.
+      if (this.cloudEnabled) await db.evalCache.put({ ...cached, createdAt: Date.now() })
+      this.stats.cache += 1
+      return cached.whitePov
     }
 
     this.throwIfAborted()

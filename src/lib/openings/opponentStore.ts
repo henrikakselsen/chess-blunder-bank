@@ -9,7 +9,16 @@ export async function importOpponent(displayName: string, perfTypes: PerfType[])
   const username = normalizeLichessUsername(name)
   const url = buildOpponentGamesUrl(name, perfTypes)
   const proxyUrl = buildOpponentGamesUrl(name, perfTypes, '/lichess')
-  const pgn = await fetchLichessGamesPgn(url, proxyUrl)
+  let pgn: string
+  try {
+    pgn = await fetchLichessGamesPgn(url, proxyUrl)
+  } catch (e) {
+    // The import error text for 404 is about the User-Agent. Here 404 means an unknown user.
+    if (e instanceof Error && e.message.startsWith('HTTP 404')) {
+      throw new Error(`Lichess has no user with the name "${name}".`)
+    }
+    throw e
+  }
   const games = parseOpponentGames(pgn, name)
   await db.transaction('rw', db.opponents, db.opponentGames, async () => {
     await db.opponentGames.where('opponent').equals(username).delete()

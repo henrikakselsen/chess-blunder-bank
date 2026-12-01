@@ -33,7 +33,10 @@ function summary(r: AnalyseOpeningsResult): string {
 
 export function OpeningsPage() {
   const prefs = useMemo(() => loadImportPreferences(), [])
-  const [threshold, setThreshold] = useState(prefs.evalThresholdPawns)
+  const [thresholdText, setThresholdText] = useState(String(prefs.evalThresholdPawns))
+  const parsedThreshold = Number.parseFloat(thresholdText.replace(',', '.'))
+  const thresholdValid = Number.isFinite(parsedThreshold) && parsedThreshold > 0
+  const threshold = thresholdValid ? parsedThreshold : prefs.evalThresholdPawns
   const [color, setColor] = useState<ColorFilter>('white')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<AnalyseOpeningsProgress | null>(null)
@@ -45,14 +48,18 @@ export function OpeningsPage() {
   useEffect(() => () => abortRef.current?.abort(), [])
 
   const rows = useLiveQuery(() => db.openingGames.toArray(), [])
-  const importedCount = useLiveQuery(() => db.importedGames.count(), [])
+  // Games with no stored PGN cannot be analysed, so they do not count as new.
+  const importedCount = useLiveQuery(() => db.importedGames.filter((g) => Boolean(g.pgn)).count(), [])
 
   const groups = useMemo(() => {
-    const filtered = (rows ?? []).filter((r) => color === 'all' || r.myColor === color)
+    const filtered = (rows ?? []).filter((r) => !r.skipped && (color === 'all' || r.myColor === color))
     return groupByOpening(filtered)
   }, [rows, color])
 
-  const pending = (importedCount ?? 0) - (rows?.filter((r) => r.thresholdPawns === threshold).length ?? 0)
+  const pending = Math.max(
+    0,
+    (importedCount ?? 0) - (rows?.filter((r) => r.thresholdPawns === threshold).length ?? 0),
+  )
 
   async function run(all: boolean) {
     const username = prefs.lichessUsername.trim()
@@ -126,21 +133,18 @@ export function OpeningsPage() {
           <span>Threshold (pawns)</span>
           <input
             type="number"
-            className="input input-sm w-24"
+            className={`input input-sm w-24 ${thresholdValid ? '' : 'input-error'}`}
             min={0.5}
             step={0.5}
-            value={threshold}
+            value={thresholdText}
             disabled={busy}
-            onChange={(e) => {
-              const v = Number.parseFloat(e.target.value)
-              if (Number.isFinite(v) && v > 0) setThreshold(v)
-            }}
+            onChange={(e) => setThresholdText(e.target.value)}
           />
         </label>
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run(false)}>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || !thresholdValid} onClick={() => void run(false)}>
           Analyse new games{pending > 0 ? ` (${pending})` : ''}
         </button>
-        <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void run(true)}>
+        <button type="button" className="btn btn-outline btn-sm" disabled={busy || !thresholdValid} onClick={() => void run(true)}>
           Analyse all games again
         </button>
         {busy ? (
