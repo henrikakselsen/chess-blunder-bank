@@ -1,5 +1,6 @@
 import type { Transaction } from 'dexie'
-import { lichessGameIdFromPgnText } from '../lib/lichessUrl'
+import { captureException } from '../lib/errorLog'
+import { extractLichessGameId, lichessGameIdFromPgnText } from '../lib/lichessUrl'
 import type {
   ImportedGameRow,
   InstructiveMarkRow,
@@ -10,14 +11,24 @@ import type {
 } from './schema'
 
 /**
- * Finds the stored games that have an offline id but a Lichess id in their PGN.
+ * Finds the stored games that have an offline id but a Lichess id.
  * Before the parser accepted https://lichess.org/game/<id>, every Lichess import got an offline id.
+ * The id comes from the PGN. If the game has no PGN, it comes from the game URL of its
+ * blunders or missed mates, which kept the raw Site tag.
  */
-export function planGameIdMigration(games: Pick<ImportedGameRow, 'gameId' | 'pgn'>[]): Map<string, string> {
+export function planGameIdMigration(
+  games: Pick<ImportedGameRow, 'gameId' | 'pgn'>[],
+  findings: { gameId: string; gameUrl: string }[] = [],
+): Map<string, string> {
+  const urls = new Map<string, string>()
+  for (const f of findings) {
+    if (f.gameId.startsWith('offline-') && f.gameUrl && !urls.has(f.gameId)) urls.set(f.gameId, f.gameUrl)
+  }
   const plan = new Map<string, string>()
   for (const game of games) {
-    if (!game.gameId.startsWith('offline-') || !game.pgn) continue
-    const id = lichessGameIdFromPgnText(game.pgn)
+    if (!game.gameId.startsWith('offline-')) continue
+    const id =
+      (game.pgn ? lichessGameIdFromPgnText(game.pgn) : null) ?? extractLichessGameId(urls.get(game.gameId))
     if (id) plan.set(game.gameId, id)
   }
   return plan
@@ -36,9 +47,19 @@ export async function migrateOfflineGameIds(tx: Transaction): Promise<void> {
   const marks = tx.table<InstructiveMarkRow, number>('instructiveMarks')
   const openings = tx.table<OpeningGameRow, string>('openingGames')
 
-  const plan = planGameIdMigration(await games.toArray())
+  const findings = [...(await mistakes.toArray()), ...(await mates.toArray())]
+  const plan = planGameIdMigration(await games.toArray(), findings)
 
   for (const [oldId, newId] of plan) {
+    try {
+      await migrateOneGame(oldId, newId)
+    } catch (e) {
+      // One bad game must not stop the upgrade. The rows that did not change keep the offline id.
+      captureException('db.migrateGameIds', e, { gameId: oldId })
+    }
+  }
+
+  async function migrateOneGame(oldId: string, newId: string) {
     const gameUrl = `https://lichess.org/${newId}`
     const oldGame = await games.get(oldId)
     const existing = await games.get(newId)

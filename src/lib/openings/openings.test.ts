@@ -202,4 +202,13 @@ describe('Lichess game ids', () => {
       ['offline-2', 'abcdEFGH'],
     ])
   })
+
+  it('uses the game URL of a finding when the game has no PGN', async () => {
+    const { planGameIdMigration } = await import('../../db/migrateGameIds')
+    const plan = planGameIdMigration(
+      [{ gameId: 'offline-4' }, { gameId: 'offline-5' }],
+      [{ gameId: 'offline-4', gameUrl: 'https://lichess.org/game/9iTWpJsw' }],
+    )
+    expect([...plan]).toEqual([['offline-4', '9iTWpJsw']])
+  })
 })
