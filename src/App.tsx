@@ -3,6 +3,8 @@ import { Layout } from './components/Layout'
 import { ImportPage } from './pages/ImportPage'
 import { ListPage } from './pages/ListPage'
 import { MateTrainingPage } from './pages/MateTrainingPage'
+import { OpeningsPage } from './pages/OpeningsPage'
+import { PrepPage } from './pages/PrepPage'
 import { ReviewPage } from './pages/ReviewPage'
 
 export default function App() {
@@ -14,6 +16,8 @@ export default function App() {
           <Route path="list" element={<ListPage />} />
           <Route path="review" element={<ReviewPage />} />
           <Route path="mates" element={<MateTrainingPage />} />
+          <Route path="openings" element={<OpeningsPage />} />
+          <Route path="prep" element={<PrepPage />} />
           <Route path="settings" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
