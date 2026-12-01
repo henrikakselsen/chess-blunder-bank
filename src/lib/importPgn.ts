@@ -67,6 +67,20 @@ function getTag(tags: Tags | undefined, key: string): string | undefined {
   return typeof v === 'string' ? v : undefined
 }
 
+/**
+ * The raw TimeControl tag, for example "120+1". The PGN parser gives this tag as an
+ * array of objects with a `value`, not as a string.
+ */
+export function getTimeControlTag(tags: Tags | undefined): string | undefined {
+  const v = tags ? (tags as Record<string, unknown>).TimeControl : undefined
+  if (typeof v === 'string') return v
+  if (Array.isArray(v)) {
+    const first = v[0] as { value?: unknown } | undefined
+    if (typeof first?.value === 'string') return first.value
+  }
+  return undefined
+}
+
 function isStandardChess(tags: Tags | undefined): boolean {
   const v = getTag(tags, 'Variant')
   if (!v || v === '' || v === 'Standard') return true
@@ -218,7 +232,7 @@ export async function importPgnText(
 
     if (
       minTimeControl != null &&
-      !meetsMinTimeControl(getTag(tags, 'TimeControl'), minTimeControl)
+      !meetsMinTimeControl(getTimeControlTag(tags), minTimeControl)
     ) {
       result.gamesSkippedTimeControl += 1
       await yieldToUi()

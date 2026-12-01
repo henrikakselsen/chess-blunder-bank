@@ -1,11 +1,15 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
+  EvalCacheRow,
   ImportBatchRow,
   ImportedGameRow,
   InstructiveMarkRow,
   MissedMateRow,
   MistakeRow,
   MistakeTagRow,
+  OpeningGameRow,
+  OpponentGameRow,
+  OpponentRow,
   TagRow,
 } from './schema'
 
@@ -18,6 +22,10 @@ export class BlunderBankDB extends Dexie {
   missedMates!: EntityTable<MissedMateRow, 'id'>
   importBatches!: EntityTable<ImportBatchRow, 'id'>
   instructiveMarks!: EntityTable<InstructiveMarkRow, 'id'>
+  evalCache!: EntityTable<EvalCacheRow, 'fenKey'>
+  openingGames!: EntityTable<OpeningGameRow, 'gameId'>
+  opponents!: EntityTable<OpponentRow, 'username'>
+  opponentGames!: EntityTable<OpponentGameRow, 'id'>
 
   constructor() {
     super('chess-learning-v1')
@@ -51,6 +59,20 @@ export class BlunderBankDB extends Dexie {
       importBatches: '++id, importedAt',
       // Not cleared by re-import or "Replace all", so stars survive.
       instructiveMarks: '++id, &[kind+gameId+ply], kind',
+    })
+    this.version(5).stores({
+      importedGames: 'gameId, importedAt',
+      mistakes: '++id, gameId, reviewed, createdAt',
+      tags: '++id, &name',
+      mistakeTags: '++id, [mistakeId+tagId], mistakeId, tagId',
+      missedMates: '++id, gameId, mateIn, reviewed, createdAt',
+      importBatches: '++id, importedAt',
+      instructiveMarks: '++id, &[kind+gameId+ply], kind',
+      // Not cleared by re-import: an eval for a position does not change.
+      evalCache: 'fenKey',
+      openingGames: 'gameId, myColor',
+      opponents: 'username',
+      opponentGames: '++id, opponent',
     })
   }
 }
