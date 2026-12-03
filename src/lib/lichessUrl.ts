@@ -7,6 +7,14 @@ export function lichessAnalysisUrl(fen: string): string {
 }
 
 /**
+ * Lichess "Play with the computer" dialog that starts from this FEN.
+ * This is the same target as "Continue from here" on the Lichess analysis board.
+ */
+export function lichessPlayVsComputerUrl(fen: string): string {
+  return `https://lichess.org/?fen=${encodeURIComponent(fen.trim())}#ai`
+}
+
+/**
  * The 8-character Lichess game id from a Site tag or a game URL. Lichess sends Site as
  * https://lichess.org/game/<id> now. Older exports use https://lichess.org/<id>.
  */

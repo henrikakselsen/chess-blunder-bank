@@ -31,7 +31,7 @@ import type { OpponentReply, ReviewMoveVerdict } from '../lib/engine/types'
 import { sanToSquares, tintStyle, verdictDisplay } from '../lib/engine/verdictDisplay'
 import { useStockfish } from '../lib/engine/useStockfish'
 import { loadImportPreferences } from '../lib/importPreferences'
-import { lichessAnalysisUrl } from '../lib/lichessUrl'
+import { lichessAnalysisUrl, lichessPlayVsComputerUrl } from '../lib/lichessUrl'
 import { shuffleInPlace } from '../lib/shuffle'
 
 type ReviewMode = 'all' | 'instructive'
@@ -364,6 +364,14 @@ function ReviewSession({
               className="link link-primary"
             >
               Open analysis on Lichess
+            </a>
+            <a
+              href={lichessPlayVsComputerUrl(current.fenBefore)}
+              target="_blank"
+              rel="noreferrer"
+              className="link link-primary"
+            >
+              Continue vs computer
             </a>
             {current.gameUrl ? (
               <a href={current.gameUrl} target="_blank" rel="noreferrer" className="link link-primary">
