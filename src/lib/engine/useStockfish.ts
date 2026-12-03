@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react'
-import { ensureWorker } from './stockfishClient'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import {
+  ensureWorker,
+  getEngineLoadStatus,
+  subscribeEngineLoadStatus,
+  type EngineLoadStatus,
+} from './stockfishClient'
 
 export type StockfishLoadState = 'loading' | 'ready' | 'error'
 
@@ -21,4 +26,9 @@ export function useStockfish(): StockfishLoadState {
   }, [])
 
   return state
+}
+
+/** Load state and download progress of the engine. Does not start the engine. */
+export function useEngineLoadStatus(): EngineLoadStatus {
+  return useSyncExternalStore(subscribeEngineLoadStatus, getEngineLoadStatus, getEngineLoadStatus)
 }

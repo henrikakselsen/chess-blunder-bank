@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -29,7 +30,7 @@ import { positionKey, selectInstructive } from '../lib/instructive'
 import { analyzeReviewMove } from '../lib/engine/reviewMoveAnalysis'
 import type { OpponentReply, ReviewMoveVerdict } from '../lib/engine/types'
 import { sanToSquares, tintStyle, verdictDisplay } from '../lib/engine/verdictDisplay'
-import { useStockfish } from '../lib/engine/useStockfish'
+import { useEngineLoadStatus, useStockfish } from '../lib/engine/useStockfish'
 import { loadImportPreferences } from '../lib/importPreferences'
 import { lichessAnalysisUrl, lichessPlayVsComputerUrl } from '../lib/lichessUrl'
 import { shuffleInPlace } from '../lib/shuffle'
@@ -627,7 +628,7 @@ function ReviewBoard({
     <div className="flex flex-col gap-2.5" style={{ width: boardSize() + 24, maxWidth: '100%' }}>
       <div className="flex gap-2.5">
         <EvalBar evalBefore={evalBefore} evalAfter={evalAfter} orientation={startOrientation} />
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1" aria-busy={analyzing || engineState === 'loading'}>
           <Chessboard
             options={{
               ...boardThemeOptions,
@@ -665,6 +666,17 @@ function ReviewBoard({
               ),
             }}
           />
+          {engineState === 'loading' ? (
+            <EngineLoadOverlay />
+          ) : engineState === 'error' ? (
+            <BoardOverlay>
+              <p className="font-mono text-[13px] text-error">
+                Stockfish could not load. Refresh the page and try again.
+              </p>
+            </BoardOverlay>
+          ) : analyzing ? (
+            <AnalysisOverlay />
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
@@ -736,15 +748,61 @@ function ReviewBoard({
   )
 }
 
+/** Dark layer over the board. It does not catch clicks. */
+function BoardOverlay({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={`pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-neutral/60 p-4 text-center backdrop-blur-[1px] ${className}`}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Shows that Stockfish analyses the move. Fades in after 150 ms, so a fast search does not blink. */
+function AnalysisOverlay() {
+  return (
+    <BoardOverlay className="busy-delayed">
+      <div
+        role="status"
+        className="flex items-center gap-2.5 rounded-full border border-primary bg-base-100 px-4 py-2 font-mono text-xs font-semibold text-primary shadow-lg"
+      >
+        <span aria-hidden="true" className="loading loading-spinner loading-sm" />
+        Stockfish thinks…
+      </div>
+    </BoardOverlay>
+  )
+}
+
+/** Shows the download of the engine. You cannot move pieces until it is ready. */
+function EngineLoadOverlay() {
+  const { loaded, total } = useEngineLoadStatus()
+  // total is 0 when the progress is not known. Then the bar moves without a value.
+  const known = total > 0 && loaded < total
+  return (
+    <BoardOverlay className="bg-neutral/75">
+      <span aria-hidden="true" className="loading loading-spinner loading-lg text-primary" />
+      <p role="status" className="font-mono text-[13px] font-medium">
+        {known
+          ? `Loading Stockfish… ${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`
+          : total > 0
+            ? 'Starting Stockfish…'
+            : 'Loading Stockfish…'}
+      </p>
+      <progress
+        className="progress progress-primary progress-striped h-1.5 w-3/4 max-w-56"
+        value={known ? Math.round((loaded / total) * 100) : undefined}
+        max={100}
+      />
+    </BoardOverlay>
+  )
+}
+
 function EngineStatus({ state }: { state: 'loading' | 'ready' | 'error' }) {
-  const dot =
-    state === 'ready' ? 'bg-success' : state === 'error' ? 'bg-error' : 'animate-pulse bg-warning'
-  const text =
-    state === 'ready'
-      ? 'Stockfish ready'
-      : state === 'error'
-        ? 'Stockfish could not load.'
-        : 'Loading Stockfish (~1.8 MB)…'
+  // While the engine loads, the overlay on the board shows the progress.
+  if (state === 'loading') return null
+  const dot = state === 'ready' ? 'bg-success' : 'bg-error'
+  const text = state === 'ready' ? 'Stockfish ready' : 'Stockfish could not load.'
   return (
     <span
       className={`inline-flex items-center gap-2 font-mono text-[11.5px] ${
