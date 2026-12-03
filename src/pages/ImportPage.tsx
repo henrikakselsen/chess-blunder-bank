@@ -125,7 +125,8 @@ export function ImportPage() {
       evals: prefs.evals,
       analysed: prefs.analysed,
       clocks: prefs.clocks,
-      opening: prefs.opening,
+      // The Openings page groups games by the ECO and Opening tags.
+      opening: true,
     }
     const url = buildLichessGamesUrl(query)
     const proxyUrl = buildLichessGamesProxyUrl(query)
@@ -307,12 +308,6 @@ export function ImportPage() {
               label="clocks"
               checked={prefs.clocks}
               onChange={(clocks) => updatePrefs({ clocks })}
-              disabled={busy}
-            />
-            <BoolField
-              label="opening"
-              checked={prefs.opening}
-              onChange={(opening) => updatePrefs({ opening })}
               disabled={busy}
             />
           </div>

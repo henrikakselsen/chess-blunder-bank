@@ -6,10 +6,35 @@ export function lichessAnalysisUrl(fen: string): string {
   return `https://lichess.org/analysis/${path}`
 }
 
+/**
+ * Lichess "Play with the computer" dialog that starts from this FEN.
+ * This is the same target as "Continue from here" on the Lichess analysis board.
+ */
+export function lichessPlayVsComputerUrl(fen: string): string {
+  return `https://lichess.org/?fen=${encodeURIComponent(fen.trim())}#ai`
+}
+
+/**
+ * The 8-character Lichess game id from a Site tag or a game URL. Lichess sends Site as
+ * https://lichess.org/game/<id> now. Older exports use https://lichess.org/<id>.
+ */
 export function extractLichessGameId(site: string | undefined): string | null {
   if (!site) return null
-  const m = site.match(/lichess\.org\/(?:embed\/)?([a-zA-Z0-9]{8})\b/i)
+  const m = site.match(/lichess\.org\/(?:embed\/)?(?:game\/)?(?:export\/)?([a-zA-Z0-9]{8})\b/i)
   return m?.[1] ?? null
+}
+
+/** The Lichess game id from the GameId tag, or else from the Site tag. */
+export function lichessGameIdFromTags(gameIdTag: string | undefined, site: string | undefined): string | null {
+  if (gameIdTag && /^[a-zA-Z0-9]{8}$/.test(gameIdTag)) return gameIdTag
+  return extractLichessGameId(site)
+}
+
+/** The Lichess game id from the raw PGN text of one game, or null. */
+export function lichessGameIdFromPgnText(pgn: string): string | null {
+  const gameIdTag = pgn.match(/^\[GameId "([^"]*)"\]/m)?.[1]
+  const site = pgn.match(/^\[Site "([^"]*)"\]/m)?.[1]
+  return lichessGameIdFromTags(gameIdTag, site)
 }
 
 export function normalizeLichessUsername(name: string): string {

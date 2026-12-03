@@ -14,7 +14,6 @@ export interface ImportPreferences {
   evals: boolean
   analysed: boolean
   clocks: boolean
-  opening: boolean
   lastImportMode: ImportMode
 }
 
@@ -27,7 +26,6 @@ export const defaultImportPreferences: ImportPreferences = {
   evals: true,
   analysed: true,
   clocks: false,
-  opening: false,
   lastImportMode: 'append',
 }
 
@@ -64,8 +62,6 @@ function parsePrefs(raw: string): ImportPreferences | null {
         typeof p.analysed === 'boolean' ? p.analysed : defaultImportPreferences.analysed,
       clocks:
         typeof p.clocks === 'boolean' ? p.clocks : defaultImportPreferences.clocks,
-      opening:
-        typeof p.opening === 'boolean' ? p.opening : defaultImportPreferences.opening,
       lastImportMode: parseImportMode(p.lastImportMode),
     }
   } catch {

@@ -64,6 +64,12 @@ export function Layout() {
             Mates
             <NavCount value={counts?.matesToTrain} />
           </NavLink>
+          <NavLink to="/openings" className={navClass}>
+            Openings
+          </NavLink>
+          <NavLink to="/prep" className={navClass}>
+            Prep
+          </NavLink>
         </nav>
       </header>
       <main className="bg-ruled min-w-0 p-4 md:px-7 md:py-6">
