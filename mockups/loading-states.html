@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lasteindikatorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied from src/index.css ("Analysis room"). The app has one dark theme. */
+:root{
+  --b100:#1d2125;--b200:#16191c;--b300:#2b3137;--ink:#e7eaec;--muted:#8e989f;
+  --amber:#f0b23e;--amber-ink:#1a1404;--ok:#5fc58c;--err:#f0705f;--info:#7fb4d6;
+  --sq-l:#3a4148;--sq-d:#2b3137;
+  --display:'Space Grotesk',system-ui,sans-serif;--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--b200);color:var(--ink);font:15px/1.5 var(--sans)}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* mockup chrome */
+header.top{max-width:1180px;margin:0 auto;padding:32px 16px 8px}
+header.top h1{font:700 28px/1.2 var(--display)}
+header.top p{color:var(--muted);max-width:68ch;margin-top:8px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.sec{max-width:1180px;margin:0 auto;padding:36px 16px 0}
+.sec>h2{font:700 19px/1.3 var(--display);display:flex;gap:10px;align-items:baseline}
+.sec>h2 .tag{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.sec>p.lead{color:var(--muted);margin:6px 0 16px;max-width:72ch;font-size:14px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--b100);border:1px solid var(--b300);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h3{font:600 14px var(--sans);display:flex;gap:8px;align-items:center}
+.card h3 .id{font:600 11px var(--mono);background:var(--b300);padding:2px 6px;border-radius:3px;color:var(--amber)}
+.card .why{font-size:13px;color:var(--muted)}
+.card .why b{color:var(--ink);font-weight:600}
+.pill{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:3px;margin-left:auto}
+.pill.rec{background:var(--amber);color:var(--amber-ink)}
+.today{border-style:dashed;opacity:.85}
+footer{max-width:1180px;margin:0 auto;padding:40px 16px 56px;color:var(--muted);font-size:13px}
+footer ul{padding-left:18px;margin:8px 0 0}
+
+/* app-like controls */
+.btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:3px;border:1px solid var(--b300);background:transparent;cursor:pointer;font:500 13px var(--sans)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);font-weight:600}
+.btn[disabled]{cursor:progress}
+.btn.primary[disabled]{opacity:.9}
+.status{border:1px solid var(--b300);border-left:3px solid rgba(231,234,236,.4);background:var(--b100);padding:10px 12px;font:13px/1.4 var(--mono)}
+.status.busy{border-left-color:var(--amber)}
+.status.ok{border-left-color:var(--ok)}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- shared indicators ---------- */
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:rot .7s linear infinite;flex:none}
+.spin.lg{width:28px;height:28px;border-width:3px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.dots span{display:inline-block;width:5px;height:5px;margin:0 1.5px;border-radius:50%;background:currentColor;animation:bounce 1s infinite ease-in-out}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-4px);opacity:1}}
+.indet{position:relative;height:3px;background:var(--b300);overflow:hidden;border-radius:2px}
+.indet::after{content:"";position:absolute;inset:0 auto 0 0;width:35%;background:var(--amber);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{left:-35%}100%{left:100%}}
+.det{height:6px;background:var(--b300);border-radius:3px;overflow:hidden}
+.det>i{display:block;height:100%;background:var(--amber);transition:width .3s}
+.det.striped>i{background-image:repeating-linear-gradient(-45deg,rgba(0,0,0,.18) 0 6px,transparent 6px 12px);background-size:17px 17px;animation:stripes .6s linear infinite}
+@keyframes stripes{to{background-position:17px 0}}
+
+/* ---------- mini board ---------- */
+.boardwrap{display:flex;gap:8px}
+.evalbar{width:14px;border-radius:2px;background:#0f1113;position:relative;overflow:hidden;flex:none}
+.evalbar>i{position:absolute;left:0;right:0;bottom:0;height:56%;background:#e7eaec;transition:height .4s}
+.board{position:relative;flex:1;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:2px;overflow:hidden;max-width:280px}
+.board>.sq{display:flex;align-items:center;justify-content:center;font-size:clamp(14px,3.6vw,24px);line-height:1;user-select:none}
+.board>.sq.l{background:var(--sq-l)}.board>.sq.d{background:var(--sq-d)}
+.board .w{color:#f4f1ea;text-shadow:0 1px 0 #000}.board .bk{color:#111;text-shadow:0 0 1px #aaa}
+
+/* B1 overlay */
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,17,19,.55);backdrop-filter:blur(1px)}
+.busy .overlay{display:flex}
+.chip{display:flex;align-items:center;gap:10px;background:var(--b100);border:1px solid var(--amber);border-radius:999px;padding:8px 14px;color:var(--amber);font:600 12px var(--mono);box-shadow:0 10px 30px -10px #000}
+.chip small{color:var(--muted);font-weight:500}
+
+/* B2 scan line */
+.scan{position:absolute;left:0;right:0;height:22%;display:none;background:linear-gradient(180deg,transparent,rgba(240,178,62,.22),transparent);animation:scan 1.4s ease-in-out infinite alternate}
+.busy .scan{display:block}
+@keyframes scan{from{top:-22%}to{top:100%}}
+.scanmode.busy .board{outline:2px solid var(--amber);outline-offset:2px}
+.scanmode.busy .evalbar>i{animation:evalpulse 1s ease-in-out infinite alternate}
+@keyframes evalpulse{from{height:48%}to{height:64%}}
+
+/* B3 status line */
+.livebox{display:grid;gap:0}
+.livebox .status{display:flex;white-space:nowrap;gap:10px;align-items:center}
+.livebox .status .spin{color:var(--amber)}
+.livebox .status .t{margin-left:auto;color:var(--muted)}
+.livebox .indet{border-radius:0}
+
+/* global top bar */
+.appframe{position:relative;border:1px solid var(--b300);border-radius:4px;overflow:hidden;background:var(--b200)}
+.appframe .nav{display:flex;align-items:center;gap:16px;padding:10px 14px;background:var(--b100);border-bottom:1px solid var(--b300);font:500 13px var(--sans)}
+.appframe .nav b{font:700 14px var(--display)}
+.appframe .nav .eng{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:500 11px var(--mono);color:var(--muted)}
+.appframe .topbar{position:absolute;top:0;left:0;right:0;height:3px;display:none}
+.appframe.busy .topbar{display:block}
+.appframe .body{padding:16px;display:grid;gap:10px}
+.skel{height:12px;border-radius:2px;background:linear-gradient(90deg,var(--b300) 0,#363d44 40%,var(--b300) 80%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+
+/* engine loading */
+.engcard{display:grid;gap:8px;border:1px solid var(--b300);border-left:3px solid var(--amber);padding:12px;background:var(--b100)}
+.engcard .row{display:flex;align-items:center;gap:10px;font:500 13px var(--mono)}
+.engcard .row .spin{color:var(--amber)}
+.engcard .row .n{margin-left:auto;color:var(--muted)}
+.engcard.done{border-left-color:var(--ok)}
+.engcard.done .spin{display:none}
+.check{color:var(--ok);display:none}
+.engcard.done .check{display:inline}
+.boardlock{position:relative}
+.boardlock .lockmsg{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:rgba(15,17,19,.7);text-align:center;font:500 12px var(--mono);color:var(--ink);padding:12px}
+.boardlock .lockmsg .spin{color:var(--amber)}
+.boardlock.done .lockmsg{display:none}
+
+/* import stepper */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;font:500 13px var(--sans);color:var(--muted)}
+.steps .ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--b300);display:flex;align-items:center;justify-content:center;font-size:11px}
+.steps li.done{color:var(--ink)}
+.steps li.done .ic{border-color:var(--ok);background:var(--ok);color:#0f1113}
+.steps li.active{color:var(--ink);font-weight:600}
+.steps li.active .ic{border-color:var(--amber);border-right-color:transparent;animation:rot .7s linear infinite}
+.steps .cnt{font:500 12px var(--mono);color:var(--muted)}
+.ticker{font:12px/1.5 var(--mono);color:var(--muted);height:54px;overflow:hidden;border-top:1px solid var(--b300);padding-top:8px;mask-image:linear-gradient(180deg,transparent,#000 40%)}
+.ticker div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticker div:last-child{color:var(--ink)}
+.bignum{display:flex;align-items:baseline;gap:8px}
+.bignum b{font:700 32px/1 var(--display);color:var(--amber);font-variant-numeric:tabular-nums}
+.bignum span{color:var(--muted);font:500 13px var(--mono)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:2.4s!important}
+  .scan,.indet::after{animation:none!important}
+  .indet::after{width:100%;opacity:.6}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Lasteindikatorer — forslag</h1>
+  <p>Mockups for tre steder der appen jobber: Stockfish laster, Stockfish analyserer et trekk, og import av partier. Hvert kort viser ett alternativ. Trykk «Kjør alle» for å se overgangen fra opptatt til ferdig.</p>
+  <div class="controls">
+    <button class="btn primary" id="runAll">▶ Kjør alle</button>
+    <button class="btn" id="busyAll">Vis alle som opptatt</button>
+  </div>
+</header>
+
+<!-- ============ B: analyse av trekk ============ -->
+<section class="sec">
+  <h2><span class="tag">Sted 1</span> Analyse av trekk på Review-brettet</h2>
+  <p class="lead">I dag: brettet blir låst, og statuslinjen under brettet viser «Analyzing with Stockfish…» uten animasjon. Det er lett å tro at ingenting skjer.</p>
+  <div class="grid">
+
+    <div class="card today">
+      <h3><span class="id">I dag</span> Bare tekst</h3>
+      <div class="boardwrap"><div class="evalbar"><i></i></div><div class="board" data-board></div></div>
+      <div class="status">Analyzing with Stockfish…</div>
+      <p class="why">Ingen bevegelse. Teksten ser lik ut som en vanlig melding.</p>
+    </div>
+
+    <div class="card demo" data-dur="2200">
+      <h3><span class="id">1A</span> Overlegg på brettet <span class="pill rec">Anbefalt</span></h3>
+      <div class="boardwrap"><div class="evalbar"><i></i></div>
+        <div class="board" data-board><div class="overlay"><div class="chip"><span class="spin"></span>Stockfish thinks <small class="mono" data-depth>d 8</small></div></div></div>
+      </div>
+      <div class="status" data-msg>Analyzing with Stockfish…</div>
+      <p class="why"><b>Der blikket er.</b> Brettet blir dempet, og en chip med spinner og dybde viser at motoren jobber. Det forklarer også hvorfor du ikke kan dra brikker.</p>
+    </div>
+
+    <div class="card demo scanmode" data-dur="2200">
+      <h3><span class="id">1B</span> Skanner over brettet</h3>
+      <div class="boardwrap"><div class="evalbar"><i></i></div>
+        <div class="board" data-board><div class="scan"></div></div>
+      </div>
+      <div class="status" data-msg>Analyzing with Stockfish…</div>
+      <p class="why"><b>Mer «sjakkmotor»-følelse.</b> En gul stripe sveiper over brettet, rammen lyser og evalueringsbaren pulserer. Brettet er fortsatt lesbart.</p>
+    </div>
+
+    <div class="card demo" data-dur="2200">
+      <h3><span class="id">1C</span> Levende statuslinje</h3>
+      <div class="boardwrap"><div class="evalbar"><i></i></div><div class="board" data-board></div></div>
+      <div class="livebox">
+        <div class="status busy" data-live><span class="spin"></span><span data-msg>Analyzing with Stockfish…</span><span class="t mono" data-timer>0.0 s</span></div>
+        <div class="indet" data-bar></div>
+      </div>
+      <p class="why"><b>Minst endring i koden.</b> Spinner, tidsur og en løpende strek i <code>StatusLine</code>. Svakere enn 1A, fordi linjen er under brettet.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ A: Stockfish laster ============ -->
+<section class="sec">
+  <h2><span class="tag">Sted 2</span> Stockfish laster (~1.8 MB)</h2>
+  <p class="lead">I dag: en liten gul prikk som pulserer, og tekst i 11.5 px. Brettet ser klart ut, men du kan ikke dra brikker.</p>
+  <div class="grid">
+
+    <div class="card today">
+      <h3><span class="id">I dag</span> Prikk og liten tekst</h3>
+      <span class="mono" style="font-size:11.5px;color:var(--muted);display:inline-flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:var(--amber);animation:bounce 2s infinite"></span>Loading Stockfish (~1.8 MB)…</span>
+      <p class="why">Lett å overse. Ingen fremdrift.</p>
+    </div>
+
+    <div class="card demo" data-dur="3000" data-kind="eng">
+      <h3><span class="id">2A</span> Lås på brettet med fremdrift <span class="pill rec">Anbefalt</span></h3>
+      <div class="boardwrap"><div class="evalbar"><i></i></div>
+        <div class="board boardlock" data-board data-lock><div class="lockmsg"><span class="spin lg"></span><span data-engtxt>Loading Stockfish…</span><div class="det" style="width:70%"><i data-engbar style="width:0"></i></div></div></div>
+      </div>
+      <p class="why"><b>Forklarer hvorfor brettet er låst.</b> Fremdrift i MB hvis vi laster filen med <code>fetch</code> og lager workeren fra en blob. Ellers en løpende strek.</p>
+    </div>
+
+    <div class="card demo" data-dur="3000" data-kind="eng">
+      <h3><span class="id">2B</span> Motorkort over brettet</h3>
+      <div class="engcard" data-engcard>
+        <div class="row"><span class="spin"></span><span class="check">✓</span><span data-engtxt>Loading Stockfish</span><span class="n" data-engn>0.0 / 1.8 MB</span></div>
+        <div class="det striped"><i data-engbar style="width:0"></i></div>
+      </div>
+      <p class="why"><b>Tydelig, men skjuler ikke brettet.</b> Kortet blir grønt med «Stockfish ready» og forsvinner etter 1.5 s.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ C: import ============ -->
+<section class="sec">
+  <h2><span class="tag">Sted 3</span> Import av partier</h2>
+  <p class="lead">I dag: knappen skifter tekst til «Importing…», og en tynn progress-bar har én tekstlinje. Hentesteget står stille på 4 % lenge.</p>
+  <div class="grid">
+
+    <div class="card demo" data-dur="5000" data-kind="imp">
+      <h3><span class="id">3A</span> Steg-liste med teller <span class="pill rec">Anbefalt</span></h3>
+      <button class="btn primary" data-impbtn>Import</button>
+      <div class="bignum"><b data-impn>0</b><span>/ 48 games</span></div>
+      <div class="det striped"><i data-impbar style="width:0"></i></div>
+      <ol class="steps" data-steps>
+        <li><span class="ic"></span>Fetch games from Lichess<span class="cnt"></span></li>
+        <li><span class="ic"></span>Parse PGN<span class="cnt"></span></li>
+        <li><span class="ic"></span>Find mistakes and missed mates<span class="cnt"></span></li>
+      </ol>
+      <div class="ticker" data-ticker></div>
+      <p class="why"><b>Viser hva som skjer, ikke bare hvor langt.</b> Hentesteget har en spinner, så det ser ikke fast ut. Siste parti scroller forbi nederst.</p>
+    </div>
+
+    <div class="card demo" data-dur="5000" data-kind="imp2">
+      <h3><span class="id">3B</span> Spinner i knappen og stripet bar</h3>
+      <button class="btn primary" data-impbtn>Import</button>
+      <div class="det striped"><i data-impbar style="width:0"></i></div>
+      <p class="mono" style="font-size:13px;color:var(--muted)" data-implbl>&nbsp;</p>
+      <p class="why"><b>Liten endring.</b> Spinner i knappen og striper som beveger seg, også når prosenten står stille.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ D: global ============ -->
+<section class="sec">
+  <h2><span class="tag">Overalt</span> Felles signal i toppen</h2>
+  <p class="lead">Et tillegg til stedene over. Én tynn gul strek øverst i appen når noe jobber, og motorstatus i navigasjonen. Skjelett-rader når lister laster fra databasen.</p>
+  <div class="grid">
+    <div class="card demo" data-dur="2600" data-kind="global">
+      <h3><span class="id">4A</span> Toppstrek og motorstatus i nav</h3>
+      <div class="appframe" data-app>
+        <div class="topbar indet"></div>
+        <div class="nav"><b>Blunder Bank</b><span>Review</span><span style="color:var(--muted)">Mates</span><span style="color:var(--muted)">Import</span>
+          <span class="eng" data-eng><span class="dots" style="color:var(--amber)"><span></span><span></span><span></span></span>Stockfish</span></div>
+        <div class="body" data-skel>
+          <div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:40%"></div>
+        </div>
+      </div>
+      <p class="why"><b>Virker på alle sider.</b> Kan styres av én enkel teller: «antall jobber som går». Bør komme i tillegg til 1A og 3A, ikke i stedet.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <strong style="color:var(--ink)">Notater</strong>
+  <ul>
+    <li>Alle animasjoner blir rolige med <code>prefers-reduced-motion</code>.</li>
+    <li>Spinnere får <code>role="status"</code> og <code>aria-busy</code>, slik at skjermlesere får beskjed.</li>
+    <li>Vis ikke indikator for jobber under ca. 150 ms, så den ikke blinker.</li>
+    <li>Fargene er fra temaet «Analysis room» i <code>src/index.css</code>.</li>
+  </ul>
+</footer>
+
+<script>
+// Mini board: a middlegame position.
+const pos=["r . . q . r k .","p p . . b p p p",". . n p . n . .",". . p . p . . .",". . B . P . . .",". . N P . N . .","P P P . . P P P","R . B Q . R K ."];
+const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+document.querySelectorAll('[data-board]').forEach(b=>{
+  const keep=[...b.children];
+  pos.forEach((row,r)=>row.split(' ').forEach((c,f)=>{
+    const s=document.createElement('div');s.className='sq '+((r+f)%2?'d':'l');
+    if(c!=='.'){const sp=document.createElement('span');sp.textContent=glyph[c];sp.className=c===c.toUpperCase()?'w':'bk';s.appendChild(sp)}
+    b.insertBefore(s,keep[0]||null);
+  }));
+});
+
+const games=["Akselsen – kingpawn42 · 1-0","rookie_77 – Akselsen · 0-1","Akselsen – NordicGambit · ½-½","blitzbear – Akselsen · 1-0","Akselsen – e4enjoyer · 1-0","CaroKannCat – Akselsen · 0-1"];
+
+function run(card,{hold=false}={}){
+  const dur=+card.dataset.dur, kind=card.dataset.kind||'move';
+  clearInterval(card._t); card.classList.add('busy');
+  const t0=performance.now();
+  const q=s=>card.querySelector(s), qa=s=>card.querySelectorAll(s);
+
+  if(kind==='move'){
+    qa('[data-msg]').forEach(m=>m.textContent='Analyzing with Stockfish…');
+    const live=q('[data-live]'); if(live){live.className='status busy';q('.spin').style.display='';q('[data-bar]').style.visibility='visible'}
+  }
+  if(kind==='imp'||kind==='imp2'){
+    const btn=q('[data-impbtn]');btn.disabled=true;btn.innerHTML='<span class="spin"></span>Importing…';
+  }
+  if(kind==='eng'){const c=q('[data-engcard]');if(c){c.classList.remove('done');c.style.display=''} q('[data-lock]')?.classList.remove('done')}
+  if(kind==='global'){q('[data-app]').classList.add('busy')}
+
+  card._t=setInterval(()=>{
+    let p=(performance.now()-t0)/dur; if(hold) p=Math.min(p,0.55);
+    const s=(performance.now()-t0)/1000;
+    if(kind==='move'){
+      q('[data-depth]')&&(q('[data-depth]').textContent='d '+Math.min(18,8+Math.floor(s*5)));
+      q('[data-timer]')&&(q('[data-timer]').textContent=s.toFixed(1)+' s');
+    }
+    if(kind==='eng'){
+      const mb=Math.min(1.8,p*1.8);
+      qa('[data-engbar]').forEach(b=>b.style.width=Math.min(100,p*100)+'%');
+      q('[data-engn]')&&(q('[data-engn]').textContent=mb.toFixed(1)+' / 1.8 MB');
+      qa('[data-engtxt]').forEach(t=>t.textContent=p<0.85?`Loading Stockfish… ${Math.round(Math.min(p,1)*100)} %`:'Starting engine…');
+    }
+    if(kind==='imp'||kind==='imp2'){
+      const phase=p<0.25?0:p<0.35?1:2, n=phase<2?0:Math.min(48,Math.round((p-0.35)/0.65*48));
+      const pct=phase===0?4+p*30:phase===1?14+(p-.25)*40:20+n/48*80;
+      q('[data-impbar]').style.width=Math.min(100,pct)+'%';
+      if(kind==='imp'){
+        q('[data-impn]').textContent=n;
+        [...q('[data-steps]').children].forEach((li,i)=>{li.className=i<phase?'done':i===phase?'active':'';
+          li.querySelector('.ic').textContent=i<phase?'✓':'';
+          li.querySelector('.cnt').textContent=i===0&&phase>0?'48 games':i===2&&phase===2?n+' / 48':'';});
+        const tk=q('[data-ticker]');
+        if(phase===2&&n&&tk.dataset.n!=n){tk.dataset.n=n;const d=document.createElement('div');d.textContent=`#${n}  ${games[n%games.length]}  — ${n%3?'1 mistake':'no mistakes'}`;tk.appendChild(d);while(tk.children.length>3)tk.firstChild.remove()}
+      } else {
+        q('[data-implbl]').textContent=phase===0?'Fetching games from Lichess…':phase===1?'Reading PGN…':`Analysing game ${n} of 48`;
+      }
+    }
+    if(p>=1) finish(card,kind);
+  },80);
+}
+
+function finish(card,kind){
+  clearInterval(card._t); card.classList.remove('busy');
+  const q=s=>card.querySelector(s), qa=s=>card.querySelectorAll(s);
+  if(kind==='move'){
+    qa('[data-msg]').forEach(m=>m.textContent='Good move — 0.3 below the engine line.');
+    qa('.status[data-msg]').forEach(m=>m.className='status ok');
+    const live=q('[data-live]'); if(live){live.className='status ok';live.querySelector('.spin').style.display='none';q('[data-bar]').style.visibility='hidden'}
+  }
+  if(kind==='eng'){
+    const c=q('[data-engcard]'); if(c){c.classList.add('done');q('[data-engtxt]').textContent='Stockfish ready';setTimeout(()=>{if(c.classList.contains('done'))c.style.display='none'},1500)}
+    q('[data-lock]')?.classList.add('done');
+  }
+  if(kind==='imp'||kind==='imp2'){
+    const btn=q('[data-impbtn]');btn.disabled=false;btn.textContent='Import';
+    if(kind==='imp'){[...q('[data-steps]').children].forEach(li=>{li.className='done';li.querySelector('.ic').textContent='✓'})}
+    else q('[data-implbl]').textContent='Imported 48 games.';
+  }
+  if(kind==='global') q('[data-app]').classList.remove('busy');
+}
+
+const demos=[...document.querySelectorAll('.demo')];
+demos.forEach(c=>{c.style.cursor='pointer';c.title='Klikk for å kjøre';c.addEventListener('click',e=>{if(!e.target.closest('button')||e.target.matches('[data-impbtn]'))run(c)})});
+document.getElementById('runAll').onclick=()=>demos.forEach(c=>run(c));
+document.getElementById('busyAll').onclick=()=>demos.forEach(c=>run(c,{hold:true}));
+demos.forEach(c=>run(c,{hold:true}));
+</script>
+</body>
+</html>

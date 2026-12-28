@@ -47,6 +47,8 @@ beforeEach(() => {
   FakeWorker.last = null
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal('window', { location: { origin: 'http://localhost' } })
+  // No network in tests: the .wasm download fails, and the client uses the normal URL.
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
 })
 
 afterEach(() => {
