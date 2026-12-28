@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { NavLink, Outlet } from 'react-router-dom'
 import { db } from '../db'
 import { useIsBusy } from '../lib/busy'
+import { useSnapshotStatus } from '../lib/dataSnapshot'
 import { useEngineLoadStatus } from '../lib/engine/useStockfish'
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -29,6 +30,7 @@ export function Layout() {
   }, [])
   const busy = useIsBusy()
   const engine = useEngineLoadStatus()
+  const snapshot = useSnapshotStatus()
 
   return (
     <div className="min-h-screen bg-base-200 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -71,6 +73,15 @@ export function Layout() {
             Prep
           </NavLink>
         </nav>
+        {snapshot.state === 'failed' ? (
+          <p role="status" className="pb-2 font-mono text-[11px] text-warning md:mt-auto md:pb-0">
+            Data file not saved. Restart the app server.
+          </p>
+        ) : snapshot.state === 'saved' ? (
+          <p className="mt-auto hidden font-mono text-[11px] text-base-content/60 md:block">
+            Data file saved {snapshot.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </p>
+        ) : null}
       </header>
       <main className="bg-ruled min-w-0 p-4 md:px-7 md:py-6">
         <div className="mx-auto w-full max-w-6xl">
